@@ -1,0 +1,175 @@
+\documentclass[12pt]{extreport}
+
+\usepackage{amsmath}
+\usepackage{biblatex}
+\usepackage[margin=0.75in]{geometry}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{graphicx}
+
+\addbibresource{references.bib}
+
+\definecolor{green}{rgb}{0.0,0.8,0.0}
+\definecolor{red}{rgb}{0.8,0.0,0.0}
+\definecolor{purple}{rgb}{0.2957, 0.0578, 0.7285}
+
+\lstdefinestyle{pythonstyle}{
+    language=Python,
+    commentstyle=\color{red},
+    stringstyle=\color{green},
+    keywordstyle=\color{purple},
+    frame=tb,
+}
+
+\begin{document}
+
+\begin{titlepage}
+    \centering
+    \vspace*{1.5cm}
+    
+    {\large \textsc{OCR A-Level Computer Science (H446)}\par}
+    \vspace{0.4cm}
+    {\large \textbf{Year 12 Academic Report}\par}
+    
+    \vspace{2.5cm}
+    \rule{\linewidth}{0.5mm} \\[0.6cm]
+    {\Huge \bfseries Database Comparison Report\par}
+    \vspace{0.3cm}
+    {\Large \itshape What is the most appropriate solution?\par}
+    \rule{\linewidth}{0.5mm} \\[2.5cm]
+    
+    % Student & Course Metadata Table
+    \begin{flushleft}
+        \large
+        \renewcommand{\arraystretch}{1.6} % Adds comfortable vertical row spacing
+        \begin{tabular}{@{} p{4.5cm} l @{}}
+            \textbf{Student Name:}   & [Finnian Walsh] \\
+            \textbf{Candidate No.:}  & [3602] \\
+            \textbf{Class / Set:}    & [12B/co] \\
+            \textbf{Teacher:}        & [Mr Marshall] \\
+            \textbf{Date:}           & \today \\ % Automatically prints today's date in standard UK format (e.g., 1 December 2026)
+        \end{tabular}
+    \end{flushleft}
+    
+    \vfill
+    {\small \textit{Submitted in partial fulfilment of Year 12 coursework requirements.}\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\newpage
+\chapter{Introduction}
+
+The Sixth form needs to find a way to store their data. The staff need to be able to access it using a web-based application. Given that the data is currently stored in CSV spreadsheets, the most suitable choice may be to keep them in this format and create a backend application in Python that allows users to make queries.
+
+\newpage
+\chapter{CSV Format}
+
+\section{Overview}
+
+Writing the core components for a database (CRUD) using the CSV format can be done fairly easily in Python, and the csv \cite{csv-python-doc} library can be used to make it even easier. There are several options for representing the data, including using a list, dictionary, or a custom class with OOP. \\
+
+\lstset{style=pythonstyle}
+\lstinputlisting{csv_example.py}
+
+\vspace{\baselineskip}
+
+\section{Advantages}
+
+This has the benefit of simplicity and human-editability, though since CSV is not a binary format, parsing and compression will be significantly slower and the database will use more size. For example, numbers will be stored as strings instead of their bytes being directly stored in the file.
+There are several CSV GUIs, most notably ModernCSV. Furthermore, since this would only be built on top of the CSV library, it provides a lot of flexibility in how you want to represent your data (for example, a contiguous list, a dictionary of ids mapped to typed objects or a dictionary of ids mapped to dictionaries).
+
+\section{Disadvantages}
+
+There are certainly some notable disadvantages associated with the CSV format opposed to a binary format. For example, the layout of the data stored in memory will be completely different to the layout of the data stored in the file, and while parsing doesn't necessarily provide security risks provided you sanitise user input, it does come with a costly overhead when reading the file from and writing the file to the disk. This is largely due needing to store numbers as strings to keep the file human-readable and valid, causing significant file size bloat. Also, ACID-compliant transactions would need to be implemented manually, introducing significant architectural overhead, whereas CRUD implementation wouldn't pose too much of a challenge.
+
+\newpage
+\chapter{MS Access Linked to Python code}
+
+Microsoft Access is an entrenched Windows-based database tool that allows you to easily create databases with a GUI. Like other (most) database tools that use binary formats, it stores each row in a fixed size block of data, allowing the whole database to be stored in contiguous pages of memory. \\
+
+\begin{center}
+    \includegraphics[scale=0.3]{ms_access_example.png}
+\end{center}
+
+\vspace{\baselineskip}
+
+In order to connect to a MS Access database in python, you can use the pyodbc library:
+
+\lstset{style=pythonstyle}
+\begin{lstlisting}
+import pyodbc
+
+conn_str = (
+    r'DRIVER={Microsoft Access Driver (*.mdb, *.accdb)};'
+    r'DBQ=C:\path\to\mydb.accdb;'
+    )
+cnxn = pyodbc.connect(conn_str)
+crsr = cnxn.cursor()
+for table_info in crsr.tables(tableType='TABLE'):
+    print(table_info.table_name)
+\end{lstlisting}
+
+\section{Advantages}
+\cite{ms-access-impl} Fast lookup speed, thanks to it being paired with a B+ tree that stores the indices associated with each primary key. This gives it O(\(\log n\)) for both point and range queries. It also provides a mature GUI application for editing and creating tables.
+
+\section{Disadvantages}
+This option has the disadvantage of being Windows only, which is significantly heavier than your typical choice of operating system for a server, such as (headless) Ubuntu or Debian. Furthermore, write speeds are poor due to the file-based architecture that Microsoft Access opted for; instead of a client making queries to a database server, a chunk of the database is downloaded, processed and reuploaded by the client.
+
+\newpage
+\chapter{SQLite3}
+
+SQLite3 \cite{sqlite-website} is highly popular database engine that can be leveraged easily by Python the inbuilt sqlite3 library \cite{sqlite3-python-doc} provided.
+
+\lstset{style=pythonstyle}
+\lstinputlisting{sqlite3_example.py}
+
+\section{Advantages}
+Like Microsoft Access, SQLite3 also utilises B+ trees for cache-efficient queries (better than both a hash index because it lacks logarithmic range queries and a binary tree because it suffers from poor cache efficiency). Furthermore, the popular tool, sqlite browser, allows sqlite3 database files to be easily inspected and edited. The lightweight quality of SQLite3 is also noteworthy, as it requires no additional setup to start using if you have a standard Python installation. Moreover, like Microsoft Access databases, pages of memory so that parsing and writing is no slower than simple mem copies. Finally, since SQLite3 is so widely adopted, libraries also exist in alternative programming languages if greater performance is desired.
+
+\section{Disadvantages}
+SQLite3 has bad write concurrency, as it lacks support for fine-grained locking. What this means is that when you want to write to the database, the entire object locks until the write is done. This can be thought of as a benefit in some ways though due to the elimination of deadlocks.
+
+\newpage
+\chapter{Oracle}
+An Oracle database can be run on cloud hardware, though licensing fees can be steep cost. 
+
+\section{Advantages}
+Oracle is a highly mature and stable RDBMS (relational database management system). It follows ACID principles strictly, providing the user with good rollback features and concurrency.
+
+\section{Disadvantages}
+Running an Oracle database commercially requires a license, which has major costs. Additionally, it introduces significant complexity, meaning that databse engineers will likely need to be hired in order to maintain it.
+
+\begin{center}
+    \includegraphics[scale=0.05]{oracle.png}
+\end{center}
+
+\newpage
+\chapter{Conclusion}
+
+\begin{tabular}{|c|c|c|c|c|}
+    \hline
+    Implementation & Performance & OS Compatibility & Dev Friction & Concurrency \\
+    \hline
+    CSV Format & Okay & Great & Relatively low & DIY \\
+    \hline
+    MS Access linked to Python code & Low & Low (Windows only) & Lowest & Poor \\
+    \hline
+    SQLite 3 through Python & Good & Great & Low & Mid \\
+    \hline
+    Oracle & Great & Solid & High & Excellent \\
+    \hline
+\end{tabular}
+
+\vspace{\baselineskip}
+
+In conclusion, I think that the best choice would be to use SQLite3 for its relative simplicity and zero cost. \\
+I would be opposed to the staff team keeping their current CSV setup; given the scale that is required, the efficiency of the CSV file format shouldn't cause any problems, though due to lack of inbuilt ACID-compliance, SQLite3 is probably easier. \\
+When it comes to Oracle, the cost would be steep and I think the added architectural complexity that comes with it makes it not worth using in this scenario. If the school needed an extremely massive database with ultra fast lookup speeds and rock-solid stability, Oracle would be a good choice. \\
+
+\newpage
+\printbibliography
+
+\end{document}
+
